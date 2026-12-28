@@ -25,6 +25,7 @@ BugReports: https://github.com/atorus-research/datasetjson/issues/
 Encoding: UTF-8
 Language: en-US
 License: Apache License (>= 2)
+SystemRequirements: zlib
 Copyright: The included 'yyjson' C library is Copyright (c) 2020 YaoYuan and
     is released under the MIT license. See inst/COPYRIGHTS.
 LazyData: true
