@@ -42,6 +42,11 @@ NULL when file written to disk, otherwise character string
 \description{
 Write out a Dataset JSON file
 }
+\details{
+\code{datasetJSONCreationDateTime} is set to the current local time with
+its UTC offset, or, for reproducible output, to the time given by the
+\code{SOURCE_DATE_EPOCH} environment variable when it is set and non-empty.
+}
 \examples{
 # Write to character object
 ds_json <- dataset_json(

@@ -482,3 +482,98 @@ test_that("float_as_decimals reports when it had no effect", {
   w <- capture_warnings(write_dataset_json(ds, float_as_decimals = TRUE))
   expect_false(any(grepl("no longer needed to protect against", w)))
 })
+
+test_that("SOURCE_DATE_EPOCH fixes the creation datetime for all writers", {
+  ds_json <- dataset_json(
+    iris,
+    item_oid = "IG.IRIS",
+    name = "IRIS",
+    dataset_label = "Iris",
+    columns = iris_items
+  )
+
+  withr::local_envvar(SOURCE_DATE_EPOCH = "1767225600")
+
+  js <- write_dataset_json(ds_json)
+  expect_identical(
+    jsonlite::fromJSON(js)$datasetJSONCreationDateTime,
+    "2026-01-01T00:00:00Z"
+  )
+  expect_identical(write_dataset_json(ds_json), js)
+
+  # The epoch is interpreted in UTC regardless of the session's time zone
+  withr::with_timezone("America/New_York", {
+    expect_identical(write_dataset_json(ds_json), js)
+  })
+
+  nd <- write_dataset_ndjson(ds_json)
+  expect_match(nd, '"datasetJSONCreationDateTime":"2026-01-01T00:00:00Z"',
+               fixed = TRUE)
+  expect_identical(write_dataset_ndjson(ds_json), nd)
+
+  dsjc <- write_dataset_dsjc(ds_json)
+  expect_identical(
+    attr(read_dataset_dsjc(dsjc), "datasetJSONCreationDateTime"),
+    "2026-01-01T00:00:00Z"
+  )
+  expect_identical(write_dataset_dsjc(ds_json), dsjc)
+
+  # Files written to disk hold exactly the same bytes
+  f <- withr::local_tempfile(fileext = ".json")
+  write_dataset_json(ds_json, f)
+  expect_identical(readBin(f, "raw", file.size(f)), charToRaw(js))
+  f <- withr::local_tempfile(fileext = ".dsjc")
+  write_dataset_dsjc(ds_json, f)
+  expect_identical(readBin(f, "raw", file.size(f)), dsjc)
+
+  # Output read back validates against the schema
+  expect_equal(nrow(validate_dataset_json(js)), 0)
+  expect_identical(
+    attr(read_dataset_json(js), "datasetJSONCreationDateTime"),
+    "2026-01-01T00:00:00Z"
+  )
+})
+
+test_that("an empty SOURCE_DATE_EPOCH is ignored and a malformed one errors", {
+  ds_json <- dataset_json(
+    iris,
+    item_oid = "IG.IRIS",
+    name = "IRIS",
+    dataset_label = "Iris",
+    columns = iris_items
+  )
+
+  withr::with_envvar(c(SOURCE_DATE_EPOCH = ""), {
+    expect_match(
+      jsonlite::fromJSON(write_dataset_json(ds_json))$datasetJSONCreationDateTime,
+      "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$"
+    )
+  })
+
+  # The last representable second still works
+  withr::with_envvar(c(SOURCE_DATE_EPOCH = "253402300799"), {
+    expect_identical(get_datetime(), "9999-12-31T23:59:59Z")
+  })
+
+  # One second later would need a five-digit year; so would a timestamp in
+  # milliseconds
+  for (bad in c("abc", "-1", "1.5", "1e9", " 1", "253402300800",
+                "1767225600000")) {
+    withr::with_envvar(c(SOURCE_DATE_EPOCH = bad), {
+      expect_error(write_dataset_json(ds_json), "SOURCE_DATE_EPOCH")
+    })
+  }
+})
+
+test_that("the default creation datetime carries the local UTC offset", {
+  withr::local_envvar(SOURCE_DATE_EPOCH = NA)
+  withr::with_timezone("America/New_York", {
+    expect_match(get_datetime(), "-0[45]:00$")
+  })
+  withr::with_timezone("Asia/Kolkata", {
+    expect_match(get_datetime(), "\\+05:30$")
+  })
+  withr::with_timezone("UTC", {
+    expect_match(get_datetime(), "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+00:00$")
+  })
+})

@@ -176,11 +176,34 @@ set_last_modified <- function(x, last_modified) {
 
 #' Create an ISO8601 formatted datetime of the current time
 #'
-#' This is used to create the creationDateTime and asOfDateTime attributes of
-#' the Dataset JSON object, called at the appropriate time for each attribute
+#' This is used to create the datasetJSONCreationDateTime attribute of the
+#' Dataset JSON object. It is the local time with its UTC offset, e.g.
+#' `2026-12-30T14:03:12-08:00`.
+#'
+#' If the `SOURCE_DATE_EPOCH` environment variable is set, its value (seconds
+#' since the Unix epoch) is used instead of the current time, and the result is
+#' expressed in UTC with a trailing `Z`, so that files are byte-for-byte
+#' reproducible. See <https://reproducible-builds.org/specs/source-date-epoch/>.
 #'
 #' @return ISO8601 formatted datetime
 #' @noRd
 get_datetime <- function() {
-  format(Sys.time(), "%Y-%m-%dT%H:%M:%S")
+  epoch <- Sys.getenv("SOURCE_DATE_EPOCH", unset = "")
+  if (nzchar(epoch)) {
+    # The schema requires a four-digit year, so the latest usable time is
+    # 9999-12-31T23:59:59Z. Anything larger is most likely milliseconds.
+    if (!grepl("^[0-9]+$", epoch) || as.numeric(epoch) > 253402300799) {
+      stop(
+        "The `SOURCE_DATE_EPOCH` environment variable must be a non-negative ",
+        "integer number of seconds since 1970-01-01T00:00:00Z, no later than ",
+        "253402300799 (9999-12-31T23:59:59Z), not \"", epoch, "\".",
+        call. = FALSE
+      )
+    }
+    time <- as.POSIXct(as.numeric(epoch), origin = "1970-01-01", tz = "UTC")
+    return(format(time, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
+  }
+  # Local time with its UTC offset. %z gives "+hhmm"; the spec wants "+hh:mm".
+  sub("([+-][0-9]{2})([0-9]{2})$", "\\1:\\2",
+      format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"))
 }

@@ -1,3 +1,19 @@
+# datasetjson (development version)
+
+- `write_dataset_json()`, `write_dataset_ndjson()` and `write_dataset_dsjc()`
+  now respect the `SOURCE_DATE_EPOCH` environment variable. When it is set to
+  a non-empty value, `datasetJSONCreationDateTime` is taken from it (written
+  in UTC, with a trailing `Z`) rather than from the current time, so writing
+  the same data gives byte-for-byte identical files. A value that is not a
+  non-negative integer, or is past the year 9999, is an error. An empty value
+  is treated as unset.
+
+- `datasetJSONCreationDateTime` now includes the local time zone offset, e.g.
+  `2026-12-30T14:03:12-08:00` rather than `2026-12-30T14:03:12`, so the
+  creation time is no longer ambiguous. The Dataset-JSON specification allows
+  the offset, but a tool that parses this field strictly without one may need
+  updating.
+
 # datasetjson 0.4.1
 
 - Fixes test failures on CRAN's Fedora r-devel check machines. Several tests
