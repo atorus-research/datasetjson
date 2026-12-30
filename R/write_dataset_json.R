@@ -20,6 +20,10 @@
 #'   yourself and declare it as `decimal`/`decimal` in the column metadata; the
 #'   writer passes such columns through verbatim.
 #'
+#' @details `datasetJSONCreationDateTime` is set to the current local time with
+#'   its UTC offset, or, for reproducible output, to the time given by the
+#'   `SOURCE_DATE_EPOCH` environment variable when it is set and non-empty.
+#'
 #' @return NULL when file written to disk, otherwise character string
 #' @export
 #'
